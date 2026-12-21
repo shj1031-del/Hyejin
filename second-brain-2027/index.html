@@ -254,6 +254,24 @@
   .mini-field input[type=date]{width:112px;text-align:left;font-size:12.5px}
   .mini-field input:focus{outline:2px solid var(--focus-ring);border-radius:5px}
   .goal-stats{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--text-3);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .dir-toggle{display:inline-flex;align-items:center;gap:2px;background:var(--field);border:1px solid var(--line-faint);border-radius:10px;padding:2px;flex:none}
+  .dir-btn{border:0;background:transparent;border-radius:8px;padding:3px 7px;min-height:28px;font-size:11.5px;font-weight:700;color:var(--muted);white-space:nowrap;line-height:1.2}
+  .dir-btn:hover{color:var(--ink)}
+  .dir-btn[aria-pressed="true"]{background:var(--primary);color:var(--primary-ink);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+  .dir-btn[aria-pressed="true"]:hover{color:var(--primary-ink)}
+  .mini-field[hidden]{display:none !important}
+  .mini-pair{display:inline-flex;align-items:center;gap:6px}
+  .goal.just-added{border-color:var(--accent);box-shadow:0 0 0 2px var(--primary-soft),var(--shadow-sm)}
+  .goal-add-bottom{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}
+  .btn-primary.btn-block{display:flex;width:100%;justify-content:center;min-height:44px}
+  .goal-presets{display:flex;flex-direction:column;gap:7px;background:var(--surface-2);border:1px dashed var(--line-strong);border-radius:16px;padding:11px 12px;min-width:0}
+  .preset-title{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;color:var(--muted);margin:0;line-height:1.4}
+  .preset-title .ic{color:var(--tip-ic)}
+  .preset-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+  .preset-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:34px;border:1px solid var(--line);background:var(--chip-bg);border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:700;color:var(--text-2);line-height:1.25;text-align:left;word-break:keep-all}
+  .preset-chip:hover{border-color:var(--line-strong);background:var(--field);color:var(--ink)}
+  .preset-chip .preset-plus{color:var(--accent);font-weight:800;font-size:13px;line-height:1}
+  .preset-chip .preset-hint{font-size:11px;font-weight:600;color:var(--subtle);white-space:nowrap}
   .empty{padding:26px 18px;text-align:center;color:var(--muted);font-size:13.5px;background:var(--surface-2);border:1px dashed var(--line-strong);border-radius:18px}
   .empty b{color:var(--accent)}
 
@@ -412,6 +430,8 @@
     .grid-2,.habit-grid,.read-grid{grid-template-columns:minmax(0,1fr)}
   }
   @media (max-width:560px){
+    .goal-presets{padding:10px 10px}
+    .preset-chip{font-size:12px;padding:6px 10px}
     h1{font-size:21px}
     .mark{width:46px;height:46px;border-radius:13px}
     .tabs{grid-template-columns:1fr;gap:4px}
@@ -491,6 +511,13 @@
             <button type="button" class="btn-primary" id="addGoal"><svg class="ic"><use href="#i-plus"/></svg>목표 추가</button>
           </div>
           <div id="goalList"></div>
+          <div class="goal-add-bottom" id="goalAddBottom">
+            <button type="button" class="btn-primary btn-block" id="addGoalBottom"><svg class="ic"><use href="#i-plus"/></svg>목표 추가</button>
+            <div class="goal-presets" role="group" aria-label="새해 목표 프리셋">
+              <p class="preset-title"><svg class="ic" style="width:13px;height:13px"><use href="#i-spark"/></svg>새해 목표 프리셋으로 바로 추가</p>
+              <div class="preset-chips" id="goalPresets"></div>
+            </div>
+          </div>
         </div>
         <aside id="goalSide" class="side-stack"></aside>
       </div>
@@ -555,6 +582,16 @@
   var KEY = 'secondbrain_2027_v1';
   var THEME_KEY = 'secondbrain_2027_theme';
   var THEME_NAMES = {monotone:'모노톤', pantone:'팬톤 2027 Aqua Splash'};
+  /* 새해 목표 프리셋 — 하단 프리셋 칩에서 원클릭으로 목표 카드를 추가 */
+  var GOAL_PRESETS = [
+    {label:'체중 감량', hint:'kg · ↓ 줄이기', title:'체중 감량', area:'건강', cur:60, target:50, unit:'kg', dir:'down', startVal:65},
+    {label:'비상금 모으기', hint:'만 원 · ↑', title:'비상금 모으기', area:'재정', cur:0, target:500, unit:'만 원', dir:'up'},
+    {label:'운동하기', hint:'회 · ↑', title:'운동하기', area:'건강', cur:0, target:100, unit:'회', dir:'up'},
+    {label:'영어·자격증 공부', hint:'시간 · ↑', title:'영어·자격증 공부', area:'커리어', cur:0, target:100, unit:'시간', dir:'up'},
+    {label:'월 소비 줄이기', hint:'만 원 · ↓ 줄이기', title:'월 소비 줄이기', area:'재정', cur:130, target:100, unit:'만 원', dir:'down', startVal:150},
+    {label:'책 읽기', hint:'권 · ↑', title:'책 읽기', area:'배움', cur:0, target:24, unit:'권', dir:'up'},
+    {label:'기록·콘텐츠 쓰기', hint:'편 · ↑', title:'기록·콘텐츠 쓰기', area:'커리어', cur:0, target:50, unit:'편', dir:'up'}
+  ];
   /* ?tier=basic 이면 베이직 구성(독서 페이스 계산기 1종)만 열고 목표·습관 탭은 잠금 */
   var TIER = (function(){ try { return (new URLSearchParams(location.search).get('tier') || '').toLowerCase() === 'basic' ? 'basic' : 'standard'; } catch (e) { return 'standard'; } })();
   var LOCKED = TIER === 'basic';
@@ -598,10 +635,10 @@
       ref: PREVIEW_REF,
       tab: 'goals',
       goals: [
-        {id:'g1', title:'책 24권 읽기', area:'배움', cur:10, target:24, unit:'권', start:Y_START, end:Y_END},
-        {id:'g2', title:'운동 120회 하기', area:'건강', cur:38, target:120, unit:'회', start:Y_START, end:Y_END},
-        {id:'g3', title:'블로그 48편 쓰기', area:'커리어', cur:26, target:48, unit:'편', start:Y_START, end:Y_END},
-        {id:'g4', title:'비상금 600만 원 모으기', area:'재정', cur:330, target:600, unit:'만 원', start:Y_START, end:Y_END}
+        {id:'g1', title:'책 24권 읽기', area:'배움', cur:10, target:24, unit:'권', dir:'up', startVal:null, start:Y_START, end:Y_END},
+        {id:'g2', title:'운동 120회 하기', area:'건강', cur:38, target:120, unit:'회', dir:'up', startVal:null, start:Y_START, end:Y_END},
+        {id:'g3', title:'블로그 48편 쓰기', area:'커리어', cur:26, target:48, unit:'편', dir:'up', startVal:null, start:Y_START, end:Y_END},
+        {id:'g4', title:'비상금 600만 원 모으기', area:'재정', cur:330, target:600, unit:'만 원', dir:'up', startVal:null, start:Y_START, end:Y_END}
       ],
       habits: [
         {id:'h1', name:'아침 독서 20분', weekly:5, dates:['2027-06-01','2027-06-02','2027-06-03','2027-06-04','2027-06-07','2027-06-08','2027-06-09','2027-06-11','2027-06-14','2027-06-15','2027-06-16','2027-06-17','2027-06-18','2027-06-21','2027-06-22','2027-06-23','2027-06-24','2027-06-25','2027-06-28','2027-06-29','2027-06-30']},
@@ -618,7 +655,7 @@
     var start = t < Y_START ? Y_START : t;
     return {
       ref: t, tab: 'goals',
-      goals: [{id:uid(), title:'2027 첫 번째 목표', area:'', cur:0, target:12, unit:'회', start:start, end:Y_END}],
+      goals: [{id:uid(), title:'2027 첫 번째 목표', area:'', cur:0, target:12, unit:'회', dir:'up', startVal:null, start:start, end:Y_END}],
       habits: [], activeHabit: null, calMonth: t.slice(0,7),
       reading: {goal:24, done:0, avgPages:300, minutes:30, minPerPage:2, bookTitle:'', bookTotal:0, bookCur:0}
     };
@@ -633,6 +670,7 @@
       var base = defaultState();
       state = Object.assign({}, base, saved, {reading: Object.assign({}, base.reading, saved.reading || {})});
       if (!Array.isArray(state.goals)) state.goals = base.goals;
+      state.goals.forEach(normGoal);
       if (!Array.isArray(state.habits)) state.habits = base.habits;
       if (!validDate(state.ref)) state.ref = PREVIEW_REF;
       if (!/^\d{4}-\d{2}$/.test(state.calMonth || '')) state.calMonth = state.ref.slice(0,7);
@@ -710,28 +748,65 @@
   }
 
   /* ───────── 계산: 목표 ───────── */
+  function goalDir(g){ return g && g.dir === 'down' ? 'down' : 'up'; }
+  function defaultStartVal(g){
+    var cur = Number(g.cur) || 0, target = Number(g.target) || 0;
+    /* 현재값이 목표보다 크면 현재값에서 0% 출발, 아니면 목표보다 10 큰 값에서 출발 */
+    return cur > target ? cur : target + 10;
+  }
+  function downNeedVerb(unit){
+    return /kg|cm|kcal|g\b|칼로리|체중|몸무게|무게|지방|허리/i.test(String(unit || '')) ? '감량' : '줄이기';
+  }
+  /* 구버전 저장값(dir/startVal 없음)도 그대로 up 목표로 동작하도록 정리 */
+  function normGoal(g){
+    if (!g || typeof g !== 'object') return g;
+    g.dir = g.dir === 'down' ? 'down' : 'up';
+    if (g.dir === 'down') {
+      var sv = g.startVal;
+      if (sv === null || sv === undefined || sv === '' || !isFinite(Number(sv))) g.startVal = defaultStartVal(g);
+      else g.startVal = Number(sv);
+    } else if (g.startVal === undefined) {
+      g.startVal = null;
+    }
+    return g;
+  }
   function goalMetrics(g){
     var cur = Number(g.cur) || 0, target = Number(g.target) || 0;
+    var dir = goalDir(g);
+    var startVal = dir === 'down' ? Number(g.startVal) : null;
+    if (dir === 'down' && (g.startVal === null || g.startVal === undefined || g.startVal === '' || !isFinite(startVal))) startVal = defaultStartVal(g);
     var start = validDate(g.start) ? g.start : Y_START;
     var end = validDate(g.end) ? g.end : Y_END;
     var st = toUTC(start), en = toUTC(end), r = refMs();
-    var prog = target > 0 ? clamp(cur / target, 0, 1) : 0;
-    var progRaw = target > 0 ? cur / target : 0;
+    var prog, progRaw, remain, validTarget;
+    if (dir === 'down') {
+      validTarget = startVal > target;
+      if (validTarget) {
+        progRaw = (startVal - cur) / (startVal - target);
+        prog = clamp(progRaw, 0, 1);
+      } else { progRaw = 0; prog = 0; }
+      remain = Math.max(0, cur - target);
+    } else {
+      validTarget = target > 0;
+      prog = target > 0 ? clamp(cur / target, 0, 1) : 0;
+      progRaw = target > 0 ? cur / target : 0;
+      remain = Math.max(0, target - cur);
+    }
     var el = clamp((r - st) / Math.max(1, en - st), 0, 1);
     var rDays = r < st ? Math.max(0, diffDays(start, end)) : Math.max(0, Math.round((en - r) / 86400000));
     var weeks = rDays / 7;
-    var remain = Math.max(0, target - cur);
     var perWeek = (remain > 0 && weeks > 0) ? remain / weeks : 0;
     var perMonth = perWeek * 52 / 12;
+    var reached = dir === 'down' ? cur <= target : cur >= target;
     var status;
-    if (target <= 0) status = {k:'pre', t:'목표값 입력'};
-    else if (cur >= target) status = {k:'done', t:'달성'};
+    if (!validTarget) status = dir === 'down' ? {k:'pre', t:'시작값 확인'} : {k:'pre', t:'목표값 입력'};
+    else if (reached) status = {k:'done', t:'달성'};
     else if (r < st) status = {k:'pre', t:'시작 전'};
     else if (r > en) status = {k:'over', t:'기한 지남'};
     else if (prog >= el * 0.95) status = {k:'ok', t:'페이스 유지'};
     else if (prog >= el * 0.70) status = {k:'warn', t:'조금 더'};
     else status = {k:'risk', t:'가속 필요'};
-    return {cur:cur, target:target, prog:prog, progRaw:progRaw, el:el, weeks:weeks, remain:remain, perWeek:perWeek, perMonth:perMonth, status:status, rDays:rDays, dday:diffDays(state.ref, end), start:start, end:end};
+    return {cur:cur, target:target, dir:dir, startVal:startVal, validTarget:validTarget, prog:prog, progRaw:progRaw, el:el, weeks:weeks, remain:remain, perWeek:perWeek, perMonth:perMonth, status:status, rDays:rDays, dday:diffDays(state.ref, end), start:start, end:end};
   }
 
   /* ───────── 계산: 습관 ───────── */
@@ -840,10 +915,18 @@
   }
 
   /* ───────── 탭 1: 목표 ───────── */
+  function renderPresets(){
+    var box = $('#goalPresets'); if (!box) return;
+    box.innerHTML = GOAL_PRESETS.map(function(p, i){
+      return '<button type="button" class="preset-chip" data-preset="' + i + '" title="' + esc(p.title) + ' 목표 추가"><span class="preset-plus" aria-hidden="true">+</span><span>' + esc(p.label) + '</span><span class="preset-hint">(' + esc(p.hint) + ')</span></button>';
+    }).join('');
+  }
   function renderGoals(){
     var list = $('#goalList');
     list.innerHTML = state.goals.map(function(g, i){
-      return '<article class="goal" data-id="' + g.id + '">' +
+      var isDown = goalDir(g) === 'down';
+      var startShow = isDown ? (g.startVal === null || g.startVal === undefined || g.startVal === '' ? defaultStartVal(g) : g.startVal) : '';
+      return '<article class="goal" data-id="' + g.id + '" data-dir="' + (isDown ? 'down' : 'up') + '">' +
         '<div class="goal-top">' +
           '<span class="goal-no">' + pad(i+1) + '</span>' +
           '<input class="goal-title" data-field="title" aria-label="목표 이름" value="' + esc(g.title) + '">' +
@@ -852,9 +935,14 @@
         '</div>' +
         '<div class="goal-bar-row"><div class="bar"><span class="bar-fill" data-gbar style="width:0%"></span></div><span class="pct" data-gpct>0%</span></div>' +
         '<div class="goal-meta">' +
-          '<label class="mini-field"><span>현재</span><input type="number" inputmode="decimal" step="any" data-field="cur" value="' + esc(g.cur) + '"></label>' +
+          '<div class="dir-toggle" role="group" aria-label="목표 방향">' +
+            '<button type="button" class="dir-btn" data-act="set-dir" data-dir="up" aria-pressed="' + (isDown ? 'false' : 'true') + '">↑ 늘리기</button>' +
+            '<button type="button" class="dir-btn" data-act="set-dir" data-dir="down" aria-pressed="' + (isDown ? 'true' : 'false') + '">↓ 줄이기</button>' +
+          '</div>' +
+          '<label class="mini-field mini-start" data-start-field' + (isDown ? '' : ' hidden') + '><span>시작</span><input type="number" inputmode="decimal" step="any" data-field="startVal" value="' + esc(startShow) + '"></label>' +
+          '<span class="mini-pair"><label class="mini-field"><span>현재</span><input type="number" inputmode="decimal" step="any" data-field="cur" value="' + esc(g.cur) + '"></label>' +
           '<span class="slash">/</span>' +
-          '<label class="mini-field"><span>목표</span><input type="number" inputmode="decimal" step="any" data-field="target" value="' + esc(g.target) + '"></label>' +
+          '<label class="mini-field"><span>목표</span><input type="number" inputmode="decimal" step="any" data-field="target" value="' + esc(g.target) + '"></label></span>' +
           '<label class="mini-field"><span>단위</span><input type="text" data-field="unit" value="' + esc(g.unit) + '" aria-label="단위"></label>' +
           '<label class="mini-field"><span>마감</span><input type="date" data-field="end" value="' + esc(g.end) + '"></label>' +
           '<span class="goal-stats" data-gstats></span>' +
@@ -868,17 +956,25 @@
     var g = state.goals.find(function(x){ return x.id === id; }); if (!g) return;
     var el = $('.goal[data-id="' + id + '"]'); if (!el) return;
     var m = goalMetrics(g);
-    var pct = Math.round(m.progRaw * 100);
+    var isDown = m.dir === 'down';
+    var pct = isDown ? Math.round(m.prog * 100) : Math.round(m.progRaw * 100);
     var pill = el.querySelector('[data-gstatus]');
     pill.className = 'pill ' + m.status.k; pill.textContent = m.status.t;
     el.querySelector('[data-gpct]').textContent = pct + '%';
     var fill = el.querySelector('[data-gbar]');
     fill.style.width = clamp(pct, 0, 100) + '%';
     fill.className = 'bar-fill' + (m.status.k === 'risk' ? ' risk' : m.status.k === 'warn' ? ' warn' : '');
+    var verb = isDown ? ' ' + downNeedVerb(g.unit) : '';
     var stats;
-    if (m.remain <= 0) stats = '목표 달성' + (m.target > 0 && m.cur > m.target ? ' (+' + qty(m.cur - m.target, g.unit) + ')' : '') + ' · D-' + Math.max(0, m.dday);
+    if (m.status.k === 'done') {
+      var extra = '';
+      if (isDown) { if (m.target > 0 && m.cur < m.target) extra = ' (-' + qty(m.target - m.cur, g.unit) + ')'; }
+      else if (m.target > 0 && m.cur > m.target) extra = ' (+' + qty(m.cur - m.target, g.unit) + ')';
+      stats = '목표 달성' + extra + ' · D-' + Math.max(0, m.dday);
+    }
+    else if (m.status.k === 'pre' && (m.remain <= 0 || !m.validTarget)) stats = m.status.t;
     else if (m.rDays <= 0) stats = '남은 ' + qty(m.remain, g.unit) + ' · 기한 지남';
-    else stats = '남은 ' + qty(m.remain, g.unit) + ' · 주 ' + qty(m.perWeek, g.unit) + ' · 월 ' + qty(m.perMonth, g.unit);
+    else stats = '남은 ' + qty(m.remain, g.unit) + ' · 주 ' + qty(m.perWeek, g.unit) + verb + ' · 월 ' + qty(m.perMonth, g.unit) + verb;
     el.querySelector('[data-gstats]').textContent = stats;
   }
   function renderGoalSide(){
@@ -889,8 +985,13 @@
     ms.forEach(function(m){ counts[m.status.k] = (counts[m.status.k] || 0) + 1; });
     var rows = state.goals.map(function(g, i){
       var m = ms[i];
-      var v = m.remain <= 0 ? '달성' : (m.rDays <= 0 ? '기한 지남' : '주 ' + qty(m.perWeek, g.unit));
-      var sub = m.remain <= 0 ? ('기한 ' + m.end) : ('월 ' + qty(m.perMonth, g.unit) + ' · 남은 ' + qty(m.remain, g.unit));
+      var isDown = m.dir === 'down';
+      var verb = isDown ? ' ' + downNeedVerb(g.unit) : '';
+      var v, sub;
+      if (m.status.k === 'done') { v = '달성'; sub = '기한 ' + m.end; }
+      else if (m.status.k === 'pre' && (m.remain <= 0 || !m.validTarget)) { v = m.status.t; sub = isDown ? '시작값이 목표보다 커야 해요' : '현재·목표를 입력해 주세요'; }
+      else if (m.rDays <= 0) { v = '기한 지남'; sub = '월 ' + qty(m.perMonth, g.unit) + verb + ' · 남은 ' + qty(m.remain, g.unit); }
+      else { v = '주 ' + qty(m.perWeek, g.unit) + verb; sub = '월 ' + qty(m.perMonth, g.unit) + verb + ' · 남은 ' + qty(m.remain, g.unit); }
       return '<li class="need-row"><span class="dot ' + m.status.k + '"></span><div class="need-t"><b>' + esc(g.title || '목표') + '</b><small>' + sub + '</small></div><span class="need-v">' + v + '</span></li>';
     }).join('') || '<li class="need-row"><div class="need-t"><small>목표를 추가하면 이번 주 필요량이 여기에 표시돼요.</small></div></li>';
     var badge = '';
@@ -913,25 +1014,62 @@
       '</section>' +
       '<div class="tip-card"><svg class="ic"><use href="#i-leaf"/></svg><p><b>팁</b> 현재값은 주간 회고 때 한 번에 업데이트하세요. 지나간 주만큼 다음 주 필요량이 자동으로 올라가요.</p></div>';
   }
+  function revealNewGoal(id, focusTitle){
+    var card = document.querySelector('.goal[data-id="' + id + '"]'); if (!card) return;
+    try { card.scrollIntoView({block:'nearest'}); } catch (e) {}
+    card.classList.add('just-added');
+    setTimeout(function(){ card.classList.remove('just-added'); }, 1500);
+    if (focusTitle) {
+      var inp = card.querySelector('.goal-title');
+      if (inp) { try { inp.focus({preventScroll:true}); } catch (e) { inp.focus(); } inp.select(); }
+    }
+  }
   function addGoal(){
-    var g = {id:uid(), title:'새 목표', area:'', cur:0, target:10, unit:'회', start:Y_START, end:Y_END};
+    var g = {id:uid(), title:'새 목표', area:'', cur:0, target:10, unit:'회', dir:'up', startVal:null, start:Y_START, end:Y_END};
     state.goals.push(g);
     save(); renderGoals(); renderKpis();
-    var inp = document.querySelector('.goal[data-id="' + g.id + '"] .goal-title');
-    if (inp) { inp.focus(); inp.select(); }
+    revealNewGoal(g.id, true);
+  }
+  function addGoalFromPreset(p){
+    if (!p) return;
+    var isDown = p.dir === 'down';
+    var g = {id:uid(), title:p.title, area:p.area || '', cur:Number(p.cur) || 0, target:Number(p.target) || 0, unit:p.unit || '', dir:isDown ? 'down' : 'up', startVal:isDown ? (Number(p.startVal) || 0) : null, start:Y_START, end:Y_END};
+    state.goals.push(g);
+    save(); renderGoals(); renderKpis();
+    revealNewGoal(g.id, false);
+    showToast('‘' + p.title + '’ 목표를 추가했어요');
   }
   function onGoalInput(e){
     var card = e.target.closest ? e.target.closest('.goal') : null; if (!card) return;
     var g = state.goals.find(function(x){ return x.id === card.dataset.id; }); if (!g) return;
     var f = e.target.dataset.field; if (!f) return;
     if (f === 'cur' || f === 'target') g[f] = e.target.value === '' ? 0 : Number(e.target.value);
+    else if (f === 'startVal') g[f] = e.target.value === '' ? null : Number(e.target.value);
     else g[f] = e.target.value;
     updateGoalCard(g.id); renderGoalSide(); renderKpis(); save();
   }
   function onGoalClick(e){
-    var btn = e.target.closest ? e.target.closest('[data-act="del-goal"]') : null; if (!btn) return;
-    var card = btn.closest('.goal'), id = card.dataset.id;
+    var card = e.target.closest ? e.target.closest('.goal') : null; if (!card) return;
+    var id = card.dataset.id;
     var g = state.goals.find(function(x){ return x.id === id; }); if (!g) return;
+    var dirBtn = e.target.closest ? e.target.closest('[data-act="set-dir"]') : null;
+    if (dirBtn) {
+      var nd = dirBtn.dataset.dir === 'down' ? 'down' : 'up';
+      if (goalDir(g) === nd) return;
+      g.dir = nd;
+      if (nd === 'down' && (g.startVal === null || g.startVal === undefined || g.startVal === '' || !isFinite(Number(g.startVal)))) g.startVal = defaultStartVal(g);
+      $$('[data-act="set-dir"]', card).forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.dir === nd ? 'true' : 'false'); });
+      card.setAttribute('data-dir', nd);
+      var sf = card.querySelector('[data-start-field]');
+      if (sf) {
+        sf.hidden = nd !== 'down';
+        var si = sf.querySelector('input');
+        if (si && nd === 'down') si.value = g.startVal;
+      }
+      updateGoalCard(g.id); renderGoalSide(); renderKpis(); save();
+      return;
+    }
+    var btn = e.target.closest ? e.target.closest('[data-act="del-goal"]') : null; if (!btn) return;
     openConfirm('이 목표를 삭제할까요?', '‘' + (g.title || '이름 없는 목표') + '’ 항목이 삭제돼요. 되돌릴 수 없어요.', '삭제', function(){
       state.goals = state.goals.filter(function(x){ return x.id !== id; });
       save(); renderGoals(); renderKpis(); showToast('목표를 삭제했어요');
@@ -1185,6 +1323,7 @@
         if (!obj || !Array.isArray(obj.goals) || !Array.isArray(obj.habits) || !obj.reading) throw new Error('bad');
         var base = defaultState();
         state = Object.assign({}, base, obj, {reading: Object.assign({}, base.reading, obj.reading)});
+        state.goals.forEach(normGoal);
         if (!validDate(state.ref)) state.ref = PREVIEW_REF;
         if (!/^\d{4}-\d{2}$/.test(state.calMonth || '')) state.calMonth = state.ref.slice(0,7);
         if (['goals','habits','reading'].indexOf(state.tab) < 0) state.tab = 'goals';
@@ -1198,6 +1337,7 @@
   /* ───────── 초기화 / 이벤트 ───────── */
   function init(){
     applyTheme(currentTheme(), false);
+    renderPresets();
     if (LOCKED) {
       var chipT = $('#tierChip'); if (chipT) chipT.hidden = false;
       $$('.tab').forEach(function(b){
@@ -1234,6 +1374,12 @@
     var lockedBack = $('#lockedBack');
     if (lockedBack) lockedBack.addEventListener('click', function(){ lockedTab = null; state.tab = 'reading'; render(); });
     $('#addGoal').addEventListener('click', addGoal);
+    $('#addGoalBottom').addEventListener('click', addGoal);
+    $('#goalPresets').addEventListener('click', function(e){
+      var b = e.target.closest ? e.target.closest('[data-preset]') : null; if (!b) return;
+      var p = GOAL_PRESETS[Number(b.dataset.preset)]; if (!p) return;
+      addGoalFromPreset(p);
+    });
     $('#goalList').addEventListener('input', onGoalInput);
     $('#goalList').addEventListener('click', onGoalClick);
     $('#habitChips').addEventListener('click', function(e){
