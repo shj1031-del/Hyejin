@@ -179,6 +179,21 @@
   .tab.on{background:var(--primary);color:var(--primary-ink);box-shadow:var(--primary-shadow)}
   .tab.on:hover{background:var(--primary);color:var(--primary-ink)}
   .tab .ic{width:19px;height:19px}
+  .tab.locked{flex-wrap:wrap;row-gap:3px;color:var(--muted)}
+  .tab.locked.on{background:var(--primary);color:var(--primary-ink)}
+  .tab .lock-tag{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:700;line-height:1.2;padding:2px 7px;border-radius:999px;background:var(--pre-bg);color:var(--pre-ink);white-space:nowrap}
+  .tab .lock-tag .ic{width:11px;height:11px;stroke-width:2.1}
+  .tab.on .lock-tag{background:rgba(255,255,255,.22);color:var(--primary-ink)}
+
+  /* ── Tier lock (basic) ── */
+  .kpis.kpi-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .locked-card{background:var(--card);border:1px dashed var(--line-strong);border-radius:var(--radius);padding:34px 22px 30px;text-align:center;box-shadow:var(--shadow-sm)}
+  .locked-ic{width:58px;height:58px;border-radius:18px;background:var(--pre-bg);color:var(--text-2);display:grid;place-items:center;margin:0 auto 12px}
+  .locked-ic .ic{width:27px;height:27px}
+  .locked-card .pill{margin-bottom:6px}
+  .locked-card h2{font-size:20px;font-weight:800;letter-spacing:-0.02em;margin:6px 0 6px}
+  .locked-card p{font-size:13px;color:var(--muted);line-height:1.6;margin:0 auto 16px;max-width:430px;word-break:keep-all}
+  .locked-card .btn-primary{justify-content:center}
 
   /* ── KPI strip ── */
   .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-bottom:16px}
@@ -428,6 +443,7 @@
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8 3.5v4M16 3.5v4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
 </svg>
 
 <div class="app" id="app">
@@ -438,6 +454,7 @@
         <div class="title-row">
           <h1>2027 세컨드 브레인</h1>
           <span class="edition" id="modeChip">샘플 미리보기</span>
+          <span class="edition" id="tierChip" hidden>베이직 구성 · 독서 계산기</span>
         </div>
         <p class="sub">목표·습관·독서를 숫자로 바꿔 보여주는 작동형 대시보드 · 입력은 이 기기에 자동 저장</p>
       </div>
@@ -458,7 +475,7 @@
   </header>
 
   <nav class="tabs" role="tablist" aria-label="시뮬레이터 선택">
-    <button type="button" class="tab" role="tab" id="tab-goals" data-tab="goals" aria-controls="panel-goals" aria-selected="true"><svg class="ic"><use href="#i-target"/></svg><span>목표 시뮬레이터</span></button>
+    <button type="button" class="tab" role="tab" id="tab-goals" data-tab="goals" aria-controls="panel-goals" aria-selected="false"><svg class="ic"><use href="#i-target"/></svg><span>목표 시뮬레이터</span></button>
     <button type="button" class="tab" role="tab" id="tab-habits" data-tab="habits" aria-controls="panel-habits" aria-selected="false"><svg class="ic"><use href="#i-leaf"/></svg><span>습관 시뮬레이터</span></button>
     <button type="button" class="tab" role="tab" id="tab-reading" data-tab="reading" aria-controls="panel-reading" aria-selected="false"><svg class="ic"><use href="#i-book"/></svg><span>독서 페이스 계산기</span></button>
   </nav>
@@ -491,6 +508,16 @@
       <div class="read-grid">
         <div id="readingForm"></div>
         <aside id="readingSide" class="side-stack"></aside>
+      </div>
+    </section>
+
+    <section class="tabpanel" id="panel-locked" role="tabpanel" aria-live="polite">
+      <div class="locked-card">
+        <div class="locked-ic" aria-hidden="true"><svg class="ic"><use href="#i-lock"/></svg></div>
+        <span class="pill pre">스탠다드 이상 포함</span>
+        <h2 id="lockedTitle">목표 시뮬레이터</h2>
+        <p id="lockedDesc"></p>
+        <button type="button" class="btn-primary" id="lockedBack"><svg class="ic"><use href="#i-book"/></svg>독서 페이스 계산기로 돌아가기</button>
       </div>
     </section>
   </main>
@@ -528,6 +555,14 @@
   var KEY = 'secondbrain_2027_v1';
   var THEME_KEY = 'secondbrain_2027_theme';
   var THEME_NAMES = {monotone:'모노톤', pantone:'팬톤 2027 Aqua Splash'};
+  /* ?tier=basic 이면 베이직 구성(독서 페이스 계산기 1종)만 열고 목표·습관 탭은 잠금 */
+  var TIER = (function(){ try { return (new URLSearchParams(location.search).get('tier') || '').toLowerCase() === 'basic' ? 'basic' : 'standard'; } catch (e) { return 'standard'; } })();
+  var LOCKED = TIER === 'basic';
+  var lockedTab = null;
+  var LOCKED_INFO = {
+    goals: {title:'목표 시뮬레이터', desc:'목표 시뮬레이터는 스탠다드 이상 구성에 포함되어 있어요. 지금 열려 있는 베이직 구성에서는 독서 페이스 계산기만 사용할 수 있어요.'},
+    habits: {title:'습관 시뮬레이터', desc:'습관 시뮬레이터는 스탠다드 이상 구성에 포함되어 있어요. 지금 열려 있는 베이직 구성에서는 독서 페이스 계산기만 사용할 수 있어요.'}
+  };
   var $ = function(s, r){ return (r||document).querySelector(s); };
   var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
   var clone = function(o){ return JSON.parse(JSON.stringify(o)); };
@@ -790,6 +825,10 @@
       {ic:'i-book', tone:'terra', label:'독서 달성률', val: Math.round(rm.rate*100) + '%', sub: rm.done + ' / ' + rm.goal + '권', bar: rm.rate},
       {ic:'i-spark', tone:'amber', label:'연말 독서 예상', val: rm.projected + '권', sub: rm.goal <= 0 ? '목표를 입력해 주세요' : (rm.gap >= 0 ? '목표보다 +' + rm.gap + '권' : '목표까지 ' + (-rm.gap) + '권 부족')}
     ];
+    if (LOCKED) {
+      items = items.filter(function(x){ return x.ic === 'i-book' || x.ic === 'i-spark'; });
+      $('#kpis').classList.add('kpi-2');
+    }
     $('#kpis').innerHTML = items.map(function(x){
       return '<div class="kpi ' + x.tone + '">' +
         '<div class="kpi-top"><span class="kpi-ic"><svg class="ic"><use href="#' + x.ic + '"/></svg></span><span>' + x.label + '</span></div>' +
@@ -1105,14 +1144,22 @@
   }
 
   /* ───────── 전체 렌더 ───────── */
+  function renderLocked(){
+    var info = LOCKED_INFO[lockedTab] || LOCKED_INFO.goals;
+    $('#lockedTitle').textContent = info.title;
+    $('#lockedDesc').textContent = info.desc;
+  }
   function render(){
+    if (LOCKED) state.tab = 'reading';
+    var showLocked = LOCKED && !!lockedTab;
     updateHeader();
     $$('.tab').forEach(function(b){
-      var on = b.dataset.tab === state.tab;
+      var on = showLocked ? b.dataset.tab === lockedTab : b.dataset.tab === state.tab;
       b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    $$('.tabpanel').forEach(function(p){ p.classList.toggle('on', p.id === 'panel-' + state.tab); });
-    if (state.tab === 'habits') renderHabits();
+    $$('.tabpanel').forEach(function(p){ p.classList.toggle('on', p.id === (showLocked ? 'panel-locked' : 'panel-' + state.tab)); });
+    if (showLocked) renderLocked();
+    else if (state.tab === 'habits') renderHabits();
     else if (state.tab === 'reading') renderReading();
     else renderGoals();
     renderKpis();
@@ -1141,6 +1188,7 @@
         if (!validDate(state.ref)) state.ref = PREVIEW_REF;
         if (!/^\d{4}-\d{2}$/.test(state.calMonth || '')) state.calMonth = state.ref.slice(0,7);
         if (['goals','habits','reading'].indexOf(state.tab) < 0) state.tab = 'goals';
+        lockedTab = null;
         save(); render(); showToast('데이터를 불러왔어요');
       } catch (err) { showToast('이 파일은 불러올 수 없어요'); }
     };
@@ -1150,6 +1198,18 @@
   /* ───────── 초기화 / 이벤트 ───────── */
   function init(){
     applyTheme(currentTheme(), false);
+    if (LOCKED) {
+      var chipT = $('#tierChip'); if (chipT) chipT.hidden = false;
+      $$('.tab').forEach(function(b){
+        if (b.dataset.tab === 'reading') return;
+        b.classList.add('locked');
+        b.setAttribute('title', '스탠다드 이상 포함');
+        var tag = document.createElement('span');
+        tag.className = 'lock-tag';
+        tag.innerHTML = '<svg class="ic"><use href="#i-lock"/></svg>스탠다드 이상 포함';
+        b.appendChild(tag);
+      });
+    }
     $$('.theme-btn').forEach(function(b){
       b.addEventListener('click', function(){ if (currentTheme() === b.dataset.themeSet) return; applyTheme(b.dataset.themeSet, true); showToast(THEME_NAMES[b.dataset.themeSet] + ' 테마로 바꿨어요'); });
     });
@@ -1163,8 +1223,16 @@
       save(); render(); showToast('오늘 기준으로 계산했어요');
     });
     $$('.tab').forEach(function(b){
-      b.addEventListener('click', function(){ if (state.tab === b.dataset.tab) return; state.tab = b.dataset.tab; save(); render(); });
+      b.addEventListener('click', function(){
+        if (LOCKED && b.dataset.tab !== 'reading') { lockedTab = b.dataset.tab; render(); return; }
+        var wasLocked = !!lockedTab;
+        lockedTab = null;
+        if (!wasLocked && state.tab === b.dataset.tab) return;
+        state.tab = b.dataset.tab; save(); render();
+      });
     });
+    var lockedBack = $('#lockedBack');
+    if (lockedBack) lockedBack.addEventListener('click', function(){ lockedTab = null; state.tab = 'reading'; render(); });
     $('#addGoal').addEventListener('click', addGoal);
     $('#goalList').addEventListener('input', onGoalInput);
     $('#goalList').addEventListener('click', onGoalClick);
@@ -1181,12 +1249,12 @@
     $('#importFile').addEventListener('change', onImportFile);
     $('#resetBtn').addEventListener('click', function(){
       openConfirm('샘플 데이터로 되돌릴까요?', '지금까지 입력한 목표·습관·독서 값이 모두 사라지고 처음 샘플 상태로 돌아가요.', '되돌리기', function(){
-        state = defaultState(); save(); render(); showToast('샘플 데이터로 되돌렸어요');
+        state = defaultState(); lockedTab = null; save(); render(); showToast('샘플 데이터로 되돌렸어요');
       });
     });
     $('#blankBtn').addEventListener('click', function(){
       openConfirm('빈 상태로 새로 시작할까요?', '지금까지 입력한 내용이 모두 지워지고 오늘 날짜 기준의 빈 템플릿이 열려요.', '새로 시작', function(){
-        state = blankState(); save(); render(); showToast('빈 상태로 새로 시작했어요');
+        state = blankState(); lockedTab = null; save(); render(); showToast('빈 상태로 새로 시작했어요');
       });
     });
     $('#modalCancel').addEventListener('click', function(){ closeConfirm(); });
